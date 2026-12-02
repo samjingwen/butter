@@ -47,6 +47,7 @@
 //! ```
 
 mod chain;
+mod cookie_profile;
 mod csrf;
 mod extraction;
 mod matcher;
@@ -63,6 +64,7 @@ pub use chain::{
     PIPELINE_STAGES, PipelineStage, SecurityBuildError, SecurityChain, SecurityChainBuilder,
     SecurityComponentId, SecurityWeb, SecurityWebBuilder, UnmatchedPolicy,
 };
+pub use cookie_profile::{BrowserCookieNameProfile, CookieNameProfileError};
 pub use csrf::{
     CsrfBuildError, CsrfHandlerConfigurationError, CsrfOperationError, CsrfPresentationError,
     CsrfProtection, CsrfProtectionBuilder, CsrfResponseError, CsrfToken, CsrfTokenError,
