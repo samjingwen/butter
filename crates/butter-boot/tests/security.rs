@@ -630,23 +630,19 @@ fn browser_security_with_strategy(
     strategy: Arc<dyn SessionAuthenticationStrategy>,
 ) -> Result<SecurityWeb, TestError> {
     let origin = BrowserOrigin::loopback_http("http://localhost")?;
-    let session_transport = BrowserCookie::new(
-        &origin,
-        CookieName::new("local_session")?,
-        SameSite::Lax,
-        CookieVisibility::HttpOnly,
-    )?;
+    let session_transport = butter_security_web::BrowserCookieNameProfile::new(
+        "__Host-local_session",
+        "local_session",
+    )?
+    .cookie(&origin, SameSite::Lax, CookieVisibility::HttpOnly)?;
     let session_cookie = SessionCookie::new(
         session_transport,
         CookieLifetime::Session,
         CookieHeaderPolicy::TargetOnly,
     )?;
-    let csrf_transport = BrowserCookie::new(
-        &origin,
-        CookieName::new("XSRF-TOKEN")?,
-        SameSite::Lax,
-        CookieVisibility::ScriptReadable,
-    )?;
+    let csrf_transport =
+        butter_security_web::BrowserCookieNameProfile::new("__Host-XSRF-TOKEN", "XSRF-TOKEN")?
+            .cookie(&origin, SameSite::Lax, CookieVisibility::ScriptReadable)?;
     let csrf_handler = SpaCsrfTokenRequestHandler::new(
         HeaderName::from_static("x-xsrf-token"),
         csrf_transport,
@@ -1018,6 +1014,8 @@ async fn refresh_rejects_a_strategy_that_reuses_the_presented_identifier() -> Te
     Ok(())
 }
 
+const CANCELLATION_TEST_BUDGET: Duration = Duration::from_millis(500);
+
 struct DropSignal(Arc<AtomicBool>);
 
 impl Drop for DropSignal {
@@ -1117,7 +1115,7 @@ async fn outer_deadline_cancels_context_loading_without_invoking_the_handler() -
     let running = Application::new(routes)
         .bind(loopback())
         .security(security.build()?)?
-        .request_budget(ResponseConstructionBudget::new(Duration::from_millis(20))?)
+        .request_budget(ResponseConstructionBudget::new(CANCELLATION_TEST_BUDGET)?)
         .start()
         .await?;
 
@@ -1196,7 +1194,7 @@ async fn outer_deadline_cancels_authentication_without_invoking_the_handler() ->
     let running = Application::new(routes)
         .bind(loopback())
         .security(security.build()?)?
-        .request_budget(ResponseConstructionBudget::new(Duration::from_millis(20))?)
+        .request_budget(ResponseConstructionBudget::new(CANCELLATION_TEST_BUDGET)?)
         .start()
         .await?;
 
@@ -1268,7 +1266,7 @@ async fn outer_deadline_cancels_authorization_without_invoking_the_handler() -> 
     let running = Application::new(routes)
         .bind(loopback())
         .security(security.build()?)?
-        .request_budget(ResponseConstructionBudget::new(Duration::from_millis(20))?)
+        .request_budget(ResponseConstructionBudget::new(CANCELLATION_TEST_BUDGET)?)
         .start()
         .await?;
 

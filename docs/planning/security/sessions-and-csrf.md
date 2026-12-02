@@ -36,6 +36,9 @@ Butter does not automatically replay an unconfirmed write or claim that dropping
 Butter reuses the upstream `BrowserCookie` transport instead of maintaining another cookie parser or serializer.
 It fixes browser credentials to host-only scope and root path, requires an explicit name, `SameSite`, visibility and lifetime, and derives `Secure` from an explicit HTTPS or loopback-development origin.
 HTTPS policy requires a case-sensitive `__Host-` cookie name, while plain HTTP is accepted only for explicit loopback origins.
+Applications that support both deployed HTTPS and local loopback HTTP define a `BrowserCookieNameProfile` with one secure `__Host-` name and one explicit non-prefixed fallback.
+Butter selects the name from the trusted `BrowserOrigin` and applies the complete `BrowserCookie` policy after selection.
+This keeps origin-dependent selection out of each application without permitting secure prefixes on plain HTTP.
 `SessionCookie` additionally rejects any authentication cookie that is not `HttpOnly`.
 Cookie values are credentials and are always redacted.
 
