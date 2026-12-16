@@ -1,7 +1,9 @@
 //! Real loopback HTTP consumers of the public bootstrap and shutdown contract.
 
 use butter_boot::Application;
-use butter_web::{ResponseConstructionBudget, Router, routing::get};
+use butter_web::{
+    ResponseConstructionBudget, Router, extract::ConnectInfo, native::Extension, routing::get,
+};
 use std::{
     net::SocketAddr,
     sync::{
@@ -40,6 +42,64 @@ async fn request(address: SocketAddr, path: &str) -> String {
     })
     .await
     .expect("bounded loopback exchange")
+}
+
+async fn check_peer(application: Application, enabled: bool) {
+    let running = application.bind(loopback()).start().await.expect("start");
+    let address = running.address();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        for _ in 0..2 {
+            let mut stream = TcpStream::connect(address).await.expect("connect");
+            let local = stream.local_addr().expect("local socket");
+            stream
+                .write_all(
+                    b"GET /peer HTTP/1.1\r\nHost: localhost\r\nForwarded: for=192.0.2.1\r\n\
+                      X-Forwarded-For: 192.0.2.2\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .expect("write");
+            let mut response = String::new();
+            stream.read_to_string(&mut response).await.expect("read");
+            assert!(response.starts_with("HTTP/1.1 200"));
+            let (_, body) = response.split_once("\r\n\r\n").expect("response");
+            if enabled {
+                assert_eq!(body.parse::<SocketAddr>().ok(), Some(local));
+            } else {
+                assert_eq!(body, "absent");
+            }
+        }
+    })
+    .await
+    .expect("bounded exchanges");
+    running.shutdown().await.expect("checked shutdown");
+    assert!(TcpStream::connect(address).await.is_err());
+}
+
+fn peer_application() -> Application {
+    async fn peer(info: Option<Extension<ConnectInfo<SocketAddr>>>) -> String {
+        match info {
+            Some(Extension(ConnectInfo(address))) => address.to_string(),
+            None => "absent".to_owned(),
+        }
+    }
+    Application::new(Router::new().route("/peer", get(peer)))
+}
+
+#[tokio::test]
+async fn direct_tcp_peer_is_opt_in() {
+    check_peer(peer_application(), false).await;
+    check_peer(peer_application().with_connect_info(), true).await;
+}
+
+#[cfg(feature = "actuator")]
+#[tokio::test]
+async fn direct_tcp_peer_with_public_reads() {
+    let attach = |app: Application| {
+        app.actuator(butter_actuator::Actuator::builder().build())
+            .expect("attach")
+    };
+    check_peer(attach(peer_application()), false).await;
+    check_peer(attach(peer_application()).with_connect_info(), true).await;
 }
 
 #[tokio::test]

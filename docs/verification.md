@@ -13,6 +13,7 @@ The Ubuntu quality image runs compilation, Clippy, ordinary tests, doctests, rus
 It intentionally does not run the main `butter-workflow` integration suite, so this sequence does not prove Linux execution of that Rust test process.
 
 The bootstrap's public HTTP tests use real loopback TCP, not an in-memory-only router mock.
+With and without Actuator, independent connections check that direct peer information is absent by default and matches the connecting socket when enabled, even when forwarding headers claim different addresses.
 They cover startup readiness, application/Actuator responses, listener release, reserved-subtree refusal, occupied ports, response-construction deadlines, borrowed-wait cancellation, owner drop and graceful completion of admitted work.
 They also cover protected initializer ordering, failed-startup rollback, cleanup after HTTP drain, bounded cleanup and checked cleanup-failure propagation.
 Actuator acceptance covers GET/HEAD JSON and headers, method rejection, query inertness, explicit attachment, feature-unified no-attachment, removed legacy routes, multiple readiness contributors, overall-only membership, outage/timeout recovery, blocked probes, local error retention and response redaction.
