@@ -42,6 +42,7 @@ type ApplicationInitializer = Box<
 pub struct Application {
     routes: Router,
     address: SocketAddr,
+    connect_info: bool,
     request_budget: ResponseConstructionBudget,
     initializers: Vec<ApplicationInitializer>,
     #[cfg(feature = "security-web")]
@@ -58,6 +59,7 @@ impl Application {
         Self {
             routes,
             address: SocketAddr::from(([127, 0, 0, 1], 8080)),
+            connect_info: false,
             request_budget: ResponseConstructionBudget::new(Duration::from_secs(30))
                 .expect("constant response-construction budget is valid"),
             initializers: Vec::new(),
@@ -71,6 +73,29 @@ impl Application {
     /// Select an explicit listener address. Port zero requests an OS-assigned port.
     pub fn bind(mut self, address: SocketAddr) -> Self {
         self.address = address;
+        self
+    }
+
+    /// Make the direct TCP peer available as `ConnectInfo<SocketAddr>`.
+    ///
+    /// Disabled by default. This reports the other end of the accepted socket,
+    /// including its port. It does not authenticate the peer or interpret
+    /// forwarding headers. Middleware can replace request extensions.
+    ///
+    /// ```no_run
+    /// use butter_boot::Application;
+    /// use butter_web::{Router, extract::ConnectInfo, routing::get};
+    /// use std::net::SocketAddr;
+    /// # async fn example() -> Result<(), butter_core::BoxError> {
+    /// let routes = Router::new().route("/", get(
+    ///     |ConnectInfo(peer): ConnectInfo<SocketAddr>| async move { peer.ip().is_loopback().to_string() },
+    /// ));
+    /// let running = Application::new(routes).with_connect_info().start().await?;
+    /// running.shutdown().await?;
+    /// # Ok(()) }
+    /// ```
+    pub fn with_connect_info(mut self) -> Self {
+        self.connect_info = true;
         self
     }
 
@@ -170,6 +195,7 @@ impl Application {
         let Application {
             routes,
             address,
+            connect_info,
             request_budget,
             initializers,
             #[cfg(feature = "security-web")]
@@ -213,14 +239,22 @@ impl Application {
                     scope.stage("http.bind")?;
                     let listener = tokio::net::TcpListener::bind(address).await?;
                     let address = listener.local_addr()?;
-                    http.register_in(scope, "http", listener)?;
+                    if connect_info {
+                        http.register_with_connect_info_in(scope, "http", listener)?;
+                    } else {
+                        http.register_in(scope, "http", listener)?;
+                    }
                     return Ok::<_, ApplicationError>(address);
                 }
                 let http = HttpBoundary::new(policy).assemble(routes).await?;
                 scope.stage("http.bind")?;
                 let listener = tokio::net::TcpListener::bind(address).await?;
                 let address = listener.local_addr()?;
-                http.register_in(scope, "http", listener)?;
+                if connect_info {
+                    http.register_with_connect_info_in(scope, "http", listener)?;
+                } else {
+                    http.register_in(scope, "http", listener)?;
+                }
                 Ok::<_, ApplicationError>(address)
             },
         );

@@ -24,6 +24,11 @@ There is one resolved SQLx graph, so data scopes and workflow operations use the
 `start` validates HTTP assembly before binding, registers the bound listener under protected startup, and returns only after component readiness.
 `start_with_signals` explicitly adds process-level SIGINT/SIGTERM ownership; plain `start` does not change process signal handling.
 `run` is the process-entrypoint convenience that starts with those signals and awaits checked completion.
+`Application::with_connect_info()` opts into Axum's `ConnectInfo<SocketAddr>` for the direct TCP peer, including the source port.
+The default registration does not insert that extension.
+The same choice applies with or without an attached Actuator.
+The socket address identifies the immediate connection, not an authenticated user or an original client behind an intermediary.
+Butter does not derive it from request headers.
 No health routes are exposed unless `Application::actuator(...)` explicitly attaches an inert plan.
 Attachment reserves the complete `/actuator` subtree through upstream route-inventory overlap checks before binding.
 The removed framework `/live` and `/ready` routes have no aliases and are no longer reserved.

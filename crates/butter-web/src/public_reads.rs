@@ -167,4 +167,17 @@ impl PublicReadHttp {
     ) -> Result<(), RegistrationError> {
         low_level::register_http_in(target, name, listener, self.router)
     }
+
+    /// Register with the listener's direct peer in Axum's `ConnectInfo` extension.
+    ///
+    /// Both public reads and application dispatch receive the listener's address
+    /// type. No forwarding headers are interpreted.
+    pub fn register_with_connect_info_in<T: RegistrationTarget + ?Sized>(
+        self,
+        target: &mut T,
+        name: &'static str,
+        listener: impl axum::serve::Listener<Addr: Clone + fmt::Debug + Sync + 'static>,
+    ) -> Result<(), RegistrationError> {
+        low_level::register_http_with_connect_info_in(target, name, listener, self.router)
+    }
 }
